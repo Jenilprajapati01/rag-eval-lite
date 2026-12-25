@@ -1,0 +1,4 @@
+[
+  {"question": "Where is the Eiffel Tower?", "answer": "The Eiffel Tower is located in Paris, France.", "contexts": ["The Eiffel Tower is located in Paris, France. It was completed in 1889."]},
+  {"question": "When was the Eiffel Tower completed?", "answer": "It was completed in 1889.", "contexts": ["The Eiffel Tower is located in Paris, France. It was completed in 1889."]}
+]
