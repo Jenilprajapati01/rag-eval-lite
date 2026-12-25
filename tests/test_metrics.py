@@ -1,4 +1,4 @@
-from rag_eval_lite import evaluate, evaluate_batch, faithfulness
+from rag_eval_lite import evaluate, evaluate_batch, faithfulness, sentence_breakdown, split_sentences
 
 CTX = ["The Eiffel Tower is located in Paris, France. It was completed in 1889."]
 
@@ -25,4 +25,28 @@ def test_batch_means():
 def test_scores_bounded():
     r = evaluate("q words here", "a words here", ["a words here context"])
     for v in r.to_dict().values():
+        if not isinstance(v,(int,float)): continue
         assert 0.0 <= v <= 1.0
+
+def test_sentence_breakdown_grounded_and_hallucinated():
+    rows = sentence_breakdown(
+        "The Eiffel Tower is located in Paris. It stands beside the ocean in Tokyo.", CTX)
+    assert len(rows) == 2
+    assert rows[0]["supported"] is True and rows[0]["faithfulness"] > 0.7
+    assert rows[1]["supported"] is False
+    assert "tokyo" in rows[1]["unsupported_tokens"]
+    assert "paris" in rows[0]["supported_tokens"]
+
+def test_sentence_breakdown_empty_and_no_context():
+    assert sentence_breakdown("", CTX) == []
+    rows = sentence_breakdown("Paris is in France.", [])
+    assert rows[0]["faithfulness"] == 0.0 and rows[0]["supported"] is False
+
+def test_evaluate_includes_sentences_and_batch_means_numeric():
+    r = evaluate("Where is the Eiffel Tower?", "The Eiffel Tower is in Paris.", CTX)
+    assert r.sentences and r.sentences[0]["sentence"].endswith("Paris.")
+    out = evaluate_batch([{"question": "Where?", "answer": "In Paris.", "contexts": CTX}])
+    assert "sentences" not in out["means"] and out["rows"][0]["sentences"]
+
+def test_split_sentences():
+    assert split_sentences("One. Two? Three!") == ["One.", "Two?", "Three!"]

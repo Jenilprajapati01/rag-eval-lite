@@ -48,6 +48,15 @@ print(result)
 # EvalResult(faithfulness=1.0, context_relevance=..., answer_relevance=..., citation_coverage=1.0, overall=...)
 ```
 
+Per-sentence breakdown (which sentences are unsupported, and which tokens):
+
+```python
+from rag_eval_lite import sentence_breakdown
+for row in sentence_breakdown(answer, contexts):
+    print(row["supported"], row["faithfulness"], row["sentence"], row["unsupported_tokens"])
+# CLI: rag-eval-lite examples/cases.json --breakdown
+```
+
 Batch evaluation:
 
 ```python
@@ -80,7 +89,7 @@ pytest -q
 ## Roadmap
 
 - [ ] Optional embedding-based metrics (sentence-transformers extra)
-- [ ] Per-sentence faithfulness breakdown
+- [x] Per-sentence faithfulness breakdown
 - [ ] HTML/Markdown report export
 - [ ] LangChain callback integration
 
