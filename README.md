@@ -63,6 +63,15 @@ rag-eval-lite examples/cases.json --min-overall 0.3
 # prints a JSON report; exits 1 if mean overall < threshold
 ```
 
+To save a standalone HTML report that you can open in a browser:
+
+```bash
+rag-eval-lite examples/cases.json --format html > report.html
+```
+
+The report includes the mean and per-case scores. JSON remains the default,
+and `--min-overall` uses the same exit status with either format.
+
 Use it as a quality gate in GitHub Actions for your RAG project — see [docs/ci.md](docs/ci.md).
 
 ## Examples
@@ -81,7 +90,8 @@ pytest -q
 
 - [ ] Optional embedding-based metrics (sentence-transformers extra)
 - [ ] Per-sentence faithfulness breakdown
-- [ ] HTML/Markdown report export
+- [x] HTML report export
+- [ ] Markdown report export
 - [ ] LangChain callback integration
 
 ## Contributing
