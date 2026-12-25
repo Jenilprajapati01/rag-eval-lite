@@ -26,3 +26,26 @@ def test_scores_bounded():
     r = evaluate("q words here", "a words here", ["a words here context"])
     for v in r.to_dict().values():
         assert 0.0 <= v <= 1.0
+
+def test_sentence_breakdown_preserves_means_and_default_rows():
+    cases = [{"question": "Where?", "answer": "Paris, France! Tokyo Paris? ... Japan", "contexts": CTX}]
+    default = evaluate_batch(cases)
+    detailed = evaluate_batch(cases, sentence_breakdown=True)
+    assert detailed["rows"][0].pop("sentence_faithfulness") == [
+        {"sentence": "Paris, France", "faithfulness": 1.0},
+        {"sentence": "Tokyo Paris", "faithfulness": 0.5},
+        {"sentence": "Japan", "faithfulness": 0.0},
+    ]
+    assert detailed == default
+
+
+def test_sentence_breakdown_cli(tmp_path, capsys):
+    import json
+    from rag_eval_lite.cli import main
+
+    path = tmp_path / "cases.json"
+    path.write_text(json.dumps([{"question": "", "answer": a} for a in ["...", "Paris."]]))
+    assert main([str(path), "--sentence-breakdown", "--min-overall", "0.5"]) == 1
+    rows = json.loads(capsys.readouterr().out)["rows"]
+    assert rows[0]["sentence_faithfulness"] == []
+    assert rows[1]["sentence_faithfulness"] == [{"sentence": "Paris", "faithfulness": 0.0}]

@@ -19,10 +19,12 @@ def tokens(text: str) -> list[str]:
 
 def _overlap(a: str, b: str) -> float:
     """Fraction of content tokens in `a` that appear in `b`."""
+    return _token_overlap(a, set(tokens(b)))
+
+def _token_overlap(a: str, tb: set[str]) -> float:
     ta = tokens(a)
     if not ta:
         return 0.0
-    tb = set(tokens(b))
     return sum(1 for t in ta if t in tb) / len(ta)
 
 def _cosine(a: str, b: str) -> float:
@@ -48,9 +50,12 @@ def answer_relevance(question: str, answer: str) -> float:
     """How on-topic the answer is for the question (0-1)."""
     return round(_cosine(question, answer), 4)
 
+def _sentences(answer: str) -> list[str]:
+    return [s.strip() for s in re.split(r"[.!?]+", answer) if s.strip()]
+
 def citation_coverage(answer: str, contexts: list[str]) -> float:
     """Share of answer sentences with at least one supporting context token."""
-    sentences = [s for s in re.split(r"[.!?]+", answer) if s.strip()]
+    sentences = _sentences(answer)
     if not sentences:
         return 0.0
     ctx = set(tokens(" ".join(contexts)))
@@ -77,12 +82,19 @@ def evaluate(question: str, answer: str, contexts: list[str]) -> EvalResult:
     overall = round((f + cr + ar + cc) / 4, 4)
     return EvalResult(f, cr, ar, cc, overall)
 
-def evaluate_batch(cases: list[dict]) -> dict:
+def evaluate_batch(cases: list[dict], *, sentence_breakdown: bool = False) -> dict:
     """Evaluate many cases: each {question, answer, contexts}. Returns means + rows."""
     rows = [evaluate(c["question"], c["answer"], c.get("contexts", [])).to_dict() for c in cases]
     if not rows:
         return {"count": 0, "means": {}, "rows": []}
     means = {k: round(sum(r[k] for r in rows) / len(rows), 4) for k in rows[0]}
+    if sentence_breakdown:
+        for row, case in zip(rows, cases):
+            context = set(tokens(" ".join(case.get("contexts", []))))
+            row["sentence_faithfulness"] = [
+                {"sentence": sentence, "faithfulness": round(_token_overlap(sentence, context), 4)}
+                for sentence in _sentences(case["answer"])
+            ]
     return {"count": len(rows), "means": means, "rows": rows}
 
 __all__ = ["evaluate", "evaluate_batch", "faithfulness", "context_relevance",

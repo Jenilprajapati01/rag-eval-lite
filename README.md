@@ -95,3 +95,15 @@ Jenil Prajapati — AI Engineer · [GitHub](https://github.com/Jenilprajapati01)
 ## License
 
 [MIT](LICENSE)
+
+### Find unsupported sentences
+
+Run `rag-eval-lite cases.json --sentence-breakdown` or call
+`evaluate_batch(cases, sentence_breakdown=True)`. Each row then includes
+`sentence_faithfulness`. For an answer of "Paris, France. Tokyo." with only
+"Paris, France" in the context, the two scores are 1.0 and 0.0.
+
+The breakdown uses the same punctuation boundaries as citation coverage
+(periods, question marks and exclamation marks). Abbreviations and decimals
+can split a sentence. Scores measure token overlap. Batch means and the
+overall threshold still use the original whole-answer metrics.
