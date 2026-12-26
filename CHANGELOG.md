@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.4.0
+- Markdown CLI reports via `--format markdown` — paste into a PR comment or append to `$GITHUB_STEP_SUMMARY`; flags the lowest-overall case for review
+- Fix stale `__version__` (was 0.2.0)
+
 ## v0.3.0
 - Standalone HTML CLI reports via `--format html` (PR #5 by @dokoo73, closes #3)
 

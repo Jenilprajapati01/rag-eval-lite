@@ -16,3 +16,15 @@ def test_empty_html(tmp_path, capsys):
     f = tmp_path/"empty.json"; f.write_text("[]")
     assert main([str(f), "--format", "html"]) == 0
     assert "No cases to display." in capsys.readouterr().out
+
+def test_markdown_report(capsys):
+    assert main([str(CASES), "--format", "markdown"]) == 0
+    md = capsys.readouterr().out
+    assert md.startswith("## RAG evaluation report") and "### Mean scores" in md
+    assert "| Case |" in md and "Lowest overall: case" in md
+def test_markdown_threshold(capsys):
+    assert main([str(CASES), "--format", "markdown", "--min-overall", "1.1"]) == 1
+def test_empty_markdown(tmp_path, capsys):
+    f = tmp_path/"empty.json"; f.write_text("[]")
+    assert main([str(f), "--format", "markdown"]) == 0
+    assert "No cases to display." in capsys.readouterr().out

@@ -115,4 +115,4 @@ def evaluate_batch(cases: list[dict]) -> dict:
 
 __all__ = ["evaluate", "evaluate_batch", "faithfulness", "context_relevance",
            "answer_relevance", "citation_coverage", "EvalResult", "tokens", "sentence_breakdown", "split_sentences"]
-__version__ = "0.2.0"
+__version__ = "0.4.0"

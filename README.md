@@ -70,6 +70,8 @@ print(report["means"])
 ```bash
 rag-eval-lite examples/cases.json --min-overall 0.3
 # prints a JSON report; exits 1 if mean overall < threshold
+rag-eval-lite examples/cases.json --format markdown >> "$GITHUB_STEP_SUMMARY"
+# Markdown table for PR comments / GitHub Actions summaries (also: --format html)
 ```
 
 Use it as a quality gate in GitHub Actions for your RAG project — see [docs/ci.md](docs/ci.md).
@@ -90,7 +92,7 @@ pytest -q
 
 - [ ] Optional embedding-based metrics (sentence-transformers extra)
 - [x] Per-sentence faithfulness breakdown
-- [ ] HTML/Markdown report export
+- [x] HTML/Markdown report export
 - [ ] LangChain callback integration
 
 ## Contributing
