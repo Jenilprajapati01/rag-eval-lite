@@ -71,6 +71,8 @@ print(report["means"])
 rag-eval-lite examples/cases.json --min-overall 0.3
 # prints a JSON report; exits 1 if mean overall < threshold
 rag-eval-lite examples/cases.json --format markdown >> "$GITHUB_STEP_SUMMARY"
+rag-eval-lite examples/cases.json --baseline baseline.json --max-drop 0.05
+# exits 1 if any metric mean dropped >0.05 vs the saved baseline report
 # Markdown table for PR comments / GitHub Actions summaries (also: --format html)
 ```
 
@@ -93,6 +95,7 @@ pytest -q
 - [ ] Optional embedding-based metrics (sentence-transformers extra)
 - [x] Per-sentence faithfulness breakdown
 - [x] HTML/Markdown report export
+- [x] Baseline regression gate (`compare_reports` / `--baseline`)
 - [ ] LangChain callback integration
 
 ## Contributing

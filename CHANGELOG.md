@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.5.0
+- Regression gate: `compare_reports(baseline, current, max_drop=0.05)` flags any metric whose mean drops past tolerance
+- CLI `--baseline report.json --max-drop 0.05` exits 1 on regression (combine with `--format markdown` for PR comments)
+
 ## v0.4.0
 - Markdown CLI reports via `--format markdown` — paste into a PR comment or append to `$GITHUB_STEP_SUMMARY`; flags the lowest-overall case for review
 - Fix stale `__version__` (was 0.2.0)
