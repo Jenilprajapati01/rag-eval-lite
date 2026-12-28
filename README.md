@@ -62,7 +62,7 @@ Batch evaluation:
 ```python
 from rag_eval_lite import evaluate_batch
 report = evaluate_batch(cases)  # [{"question":..., "answer":..., "contexts":[...]}]
-print(report["means"])
+print(report["means"], report["mins"])  # means hide failures — check the worst case too
 ```
 
 ## CLI (CI-friendly)
@@ -71,6 +71,8 @@ print(report["means"])
 rag-eval-lite examples/cases.json --min-overall 0.3
 # prints a JSON report; exits 1 if mean overall < threshold
 rag-eval-lite examples/cases.json --format markdown >> "$GITHUB_STEP_SUMMARY"
+rag-eval-lite examples/cases.json --min-faithfulness 0.5
+# exits 1 if ANY single answer is unfaithful, even when the mean looks fine
 rag-eval-lite examples/cases.json --baseline baseline.json --max-drop 0.05
 # exits 1 if any metric mean dropped >0.05 vs the saved baseline report
 # Markdown table for PR comments / GitHub Actions summaries (also: --format html)
@@ -96,6 +98,7 @@ pytest -q
 - [x] Per-sentence faithfulness breakdown
 - [x] HTML/Markdown report export
 - [x] Baseline regression gate (`compare_reports` / `--baseline`)
+- [x] Worst-case reporting (`mins` / `worst_cases` / `--min-faithfulness` per-case gate)
 - [ ] LangChain callback integration
 
 ## Contributing

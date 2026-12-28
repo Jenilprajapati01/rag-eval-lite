@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.6.0
+- Worst-case reporting: `evaluate_batch()` now returns per-metric `mins` alongside `means` — one hallucinated answer no longer hides inside a healthy average
+- `worst_cases(report, n=3)` lists the lowest-scoring cases, worst first
+- CLI `--min-faithfulness 0.5` per-case gate: exits 1 if ANY case falls below it; Markdown reports show worst scores + worst cases
+
 ## v0.5.0
 - Regression gate: `compare_reports(baseline, current, max_drop=0.05)` flags any metric whose mean drops past tolerance
 - CLI `--baseline report.json --max-drop 0.05` exits 1 on regression (combine with `--format markdown` for PR comments)
