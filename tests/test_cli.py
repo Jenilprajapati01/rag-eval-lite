@@ -28,3 +28,27 @@ def test_empty_markdown(tmp_path, capsys):
     f = tmp_path/"empty.json"; f.write_text("[]")
     assert main([str(f), "--format", "markdown"]) == 0
     assert "No cases to display." in capsys.readouterr().out
+
+def test_baseline_no_regression(tmp_path, capsys):
+    assert main([str(CASES)]) == 0
+    base = tmp_path/"base.json"; base.write_text(capsys.readouterr().out)
+    assert main([str(CASES), "--baseline", str(base)]) == 0
+    assert json.loads(capsys.readouterr().out)["comparison"]["regressed"] is False
+def test_baseline_regression_fails(tmp_path, capsys):
+    base = tmp_path/"base.json"
+    base.write_text(json.dumps({"count":2,"means":{"overall":1.0,"faithfulness":1.0},"rows":[]}))
+    assert main([str(CASES), "--baseline", str(base), "--format", "markdown"]) == 1
+    assert "Regressed beyond" in capsys.readouterr().out
+
+def test_min_faithfulness_per_case_gate(tmp_path, capsys):
+    f = tmp_path/"cases.json"
+    f.write_text(json.dumps([
+        {"question": "Where is the Eiffel Tower?", "answer": "The Eiffel Tower is in Paris, France.", "contexts": ["The Eiffel Tower is located in Paris, France."]},
+        {"question": "Where is the Eiffel Tower?", "answer": "It stands in Tokyo near the ocean.", "contexts": ["The Eiffel Tower is located in Paris, France."]},
+    ]))
+    # Mean overall passes easily; the per-case faithfulness gate must still fail.
+    assert main([str(f), "--min-faithfulness", "0.5"]) == 1
+    capsys.readouterr()
+    assert main([str(f), "--format", "markdown"]) == 0
+    md = capsys.readouterr().out
+    assert "Worst score per metric" in md and "Worst cases by overall: case 2" in md

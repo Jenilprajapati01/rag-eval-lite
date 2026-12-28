@@ -50,3 +50,14 @@ def test_evaluate_includes_sentences_and_batch_means_numeric():
 
 def test_split_sentences():
     assert split_sentences("One. Two? Three!") == ["One.", "Two?", "Three!"]
+
+from rag_eval_lite import worst_cases
+def test_batch_mins_and_worst_cases():
+    out = evaluate_batch([
+        {"question": "Where is the Eiffel Tower?", "answer": "In Paris, France.", "contexts": CTX},
+        {"question": "Where is the Eiffel Tower?", "answer": "In Tokyo near the ocean.", "contexts": CTX},
+    ])
+    assert out["mins"]["faithfulness"] == min(r["faithfulness"] for r in out["rows"])
+    assert out["mins"]["overall"] < out["means"]["overall"]
+    assert worst_cases(out, n=1)[0]["case"] == 2
+    assert worst_cases({"rows": []}) == []
