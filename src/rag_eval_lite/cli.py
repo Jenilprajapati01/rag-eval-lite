@@ -2,7 +2,7 @@
 from __future__ import annotations
 import argparse, json, sys
 from html import escape
-from . import evaluate_batch
+from . import compare_reports, evaluate_batch, worst_cases
 
 def render_html(report: dict) -> str:
     """Render the batch report as a standalone HTML document (contributed in PR #5 by @dokoo73)."""
@@ -40,6 +40,22 @@ def render_markdown(report: dict) -> str:
               "| ---: | " + " | ".join("---:" for _ in metrics) + " |"]
     for n, row in enumerate(report["rows"], 1):
         lines.append(f"| {n} | " + " | ".join(f"{row[m]:.4f}" for m in metrics) + " |")
+    comp = report.get("comparison")
+    if comp:
+        lines += ["", "### vs baseline", "",
+                  "| Metric | Delta |", "| --- | ---: |"] + \
+                 [f"| {k} | {v:+.4f} |" for k, v in comp["deltas"].items()]
+        lines += ["", (f"> ⚠️ Regressed beyond {comp['max_drop']}: " + ", ".join(comp["regressions"]))
+                  if comp["regressed"] else "> ✅ No regression vs baseline."]
+    if report.get("mins"):
+        lines += ["", "### Worst score per metric (means hide failures)", "",
+                  "| " + " | ".join(metrics) + " |",
+                  "| " + " | ".join("---:" for _ in metrics) + " |",
+                  "| " + " | ".join(f"{report['mins'][m]:.4f}" for m in metrics) + " |"]
+        worst = worst_cases(report, n=3)
+        if worst:
+            lines += ["", "Worst cases by overall: " +
+                      ", ".join(f"case {w['case']} ({w['overall']:.4f})" for w in worst) + "."]
     # Flag the weakest case so reviewers know where to look first.
     if report["rows"] and "overall" in means:
         worst = min(range(len(report["rows"])), key=lambda i: report["rows"][i]["overall"])
@@ -52,7 +68,11 @@ def main(argv=None) -> int:
     p.add_argument("file", help="JSON list of {question, answer, contexts}")
     p.add_argument("--breakdown", action="store_true", help="Include per-sentence faithfulness breakdown")
     p.add_argument("--format", choices=("json","html","markdown"), default="json", help="Output format (default: json)")
+    p.add_argument("--baseline", help="Saved JSON report to compare against; exit 1 on regression")
+    p.add_argument("--max-drop", type=float, default=0.05, help="Allowed mean drop vs baseline (default: 0.05)")
     p.add_argument("--min-overall", type=float, default=0.0, help="Exit 1 if mean overall is below this")
+    p.add_argument("--min-faithfulness", type=float, default=0.0,
+                   help="Exit 1 if ANY case's faithfulness is below this (per-case gate, not the mean)")
     args = p.parse_args(argv)
     with open(args.file, encoding="utf-8") as fh:
         cases = json.load(fh)
@@ -60,8 +80,13 @@ def main(argv=None) -> int:
     if not args.breakdown:
         for row in report["rows"]:
             row.pop("sentences", None)
+    if args.baseline:
+        with open(args.baseline, encoding="utf-8") as fh:
+            report["comparison"] = compare_reports(json.load(fh), report, args.max_drop)
     print(render_html(report) if args.format == "html" else render_markdown(report) if args.format == "markdown" else json.dumps(report, indent=2))
-    return 1 if report["means"].get("overall", 0) < args.min_overall else 0
+    regressed = report.get("comparison", {}).get("regressed", False)
+    unfaithful = report.get("mins", {}).get("faithfulness", 0) < args.min_faithfulness
+    return 1 if regressed or unfaithful or report["means"].get("overall", 0) < args.min_overall else 0
 
 if __name__ == "__main__":
     sys.exit(main())

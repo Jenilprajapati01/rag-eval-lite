@@ -108,11 +108,38 @@ def evaluate_batch(cases: list[dict]) -> dict:
     """Evaluate many cases: each {question, answer, contexts}. Returns means + rows."""
     rows = [evaluate(c["question"], c["answer"], c.get("contexts", [])).to_dict() for c in cases]
     if not rows:
-        return {"count": 0, "means": {}, "rows": []}
-    means = {k: round(sum(r[k] for r in rows) / len(rows), 4)
-             for k in rows[0] if isinstance(rows[0][k], (int, float))}
-    return {"count": len(rows), "means": means, "rows": rows}
+        return {"count": 0, "means": {}, "mins": {}, "rows": []}
+    keys = [k for k in rows[0] if isinstance(rows[0][k], (int, float))]
+    means = {k: round(sum(r[k] for r in rows) / len(rows), 4) for k in keys}
+    # Means hide failures: one hallucinated answer can vanish inside a
+    # healthy average, so also report the worst score per metric.
+    mins = {k: min(r[k] for r in rows) for k in keys}
+    return {"count": len(rows), "means": means, "mins": mins, "rows": rows}
+
+def worst_cases(report: dict, n: int = 3, metric: str = "overall") -> list[dict]:
+    """The `n` lowest-scoring cases in a batch report, worst first.
+
+    Returns [{"case": 1-based index, metric: score}, ...] so reviewers
+    start with the answers most likely to be hallucinated, not the mean.
+    """
+    rows = report.get("rows", [])
+    ranked = sorted(range(len(rows)), key=lambda i: rows[i].get(metric, 0))
+    return [{"case": i + 1, metric: rows[i].get(metric, 0)} for i in ranked[:max(n, 0)]]
 
 __all__ = ["evaluate", "evaluate_batch", "faithfulness", "context_relevance",
-           "answer_relevance", "citation_coverage", "EvalResult", "tokens", "sentence_breakdown", "split_sentences"]
-__version__ = "0.4.0"
+           "answer_relevance", "citation_coverage", "EvalResult", "tokens", "sentence_breakdown", "split_sentences", "compare_reports", "worst_cases"]
+__version__ = "0.6.0"
+
+
+def compare_reports(baseline: dict, current: dict, max_drop: float = 0.05) -> dict:
+    """Compare two evaluate_batch() reports; flag metrics that regressed.
+
+    A metric regresses when its mean drops by more than `max_drop`.
+    Returns per-metric deltas plus `regressed` (bool) and `regressions` (names),
+    so CI can fail on a silent quality drop instead of only a fixed floor.
+    """
+    base, cur = baseline.get("means", {}), current.get("means", {})
+    deltas = {k: round(cur[k] - base[k], 4) for k in base if k in cur}
+    regressions = [k for k, d in deltas.items() if d < -max_drop]
+    return {"deltas": deltas, "regressions": regressions,
+            "regressed": bool(regressions), "max_drop": max_drop}
