@@ -69,6 +69,7 @@ print(report["means"], report["mins"])  # means hide failures — check the wors
 
 ```bash
 rag-eval-lite examples/cases.json --min-overall 0.3
+rag-eval-lite examples/cases.jsonl --min-faithfulness 0.5  # JSONL eval sets work too
 # prints a JSON report; exits 1 if mean overall < threshold
 rag-eval-lite examples/cases.json --format markdown >> "$GITHUB_STEP_SUMMARY"
 rag-eval-lite examples/cases.json --min-faithfulness 0.5
@@ -99,6 +100,7 @@ pytest -q
 - [x] HTML/Markdown report export
 - [x] Baseline regression gate (`compare_reports` / `--baseline`)
 - [x] Worst-case reporting (`mins` / `worst_cases` / `--min-faithfulness` per-case gate)
+- [x] JSONL/NDJSON eval-set loading with case validation (`load_cases`)
 - [ ] LangChain callback integration
 
 ## Contributing

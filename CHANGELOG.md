@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.7.0
+- JSONL/NDJSON eval sets: CLI now loads `.jsonl` / `.ndjson` files (one case per line, the format real eval datasets use) as well as JSON lists, via `load_cases()`
+- Case validation with clear errors: a malformed case exits 2 naming the line/case and field, instead of a traceback inside the metrics
+
 ## v0.6.0
 - Worst-case reporting: `evaluate_batch()` now returns per-metric `mins` alongside `means` — one hallucinated answer no longer hides inside a healthy average
 - `worst_cases(report, n=3)` lists the lowest-scoring cases, worst first
