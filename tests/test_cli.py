@@ -52,3 +52,19 @@ def test_min_faithfulness_per_case_gate(tmp_path, capsys):
     assert main([str(f), "--format", "markdown"]) == 0
     md = capsys.readouterr().out
     assert "Worst score per metric" in md and "Worst cases by overall: case 2" in md
+
+def test_jsonl_cases(tmp_path, capsys):
+    f = tmp_path/"cases.jsonl"
+    f.write_text('{"question": "Where is the Eiffel Tower?", "answer": "In Paris, France.", "contexts": ["The Eiffel Tower is in Paris, France."]}\n\n{"question": "When?", "answer": "In 1889.", "contexts": ["Completed in 1889."]}\n')
+    assert main([str(f)]) == 0
+    assert json.loads(capsys.readouterr().out)["count"] == 2
+
+def test_jsonl_bad_line_names_line(tmp_path, capsys):
+    f = tmp_path/"bad.jsonl"; f.write_text('{"question": "q", "answer": "a"}\nnot json\n')
+    assert main([str(f)]) == 2
+    assert ":2:" in capsys.readouterr().err
+
+def test_case_validation_names_field(tmp_path, capsys):
+    f = tmp_path/"bad.json"; f.write_text(json.dumps([{"question": "q", "contexts": "nope"}]))
+    assert main([str(f)]) == 2
+    assert "case 1" in capsys.readouterr().err
