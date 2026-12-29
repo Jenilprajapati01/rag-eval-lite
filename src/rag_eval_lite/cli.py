@@ -63,9 +63,46 @@ def render_markdown(report: dict) -> str:
     return "\n".join(lines)
 
 
+def load_cases(path: str) -> list:
+    """Load eval cases from a JSON list file or a JSONL/NDJSON file.
+
+    Real eval sets are usually one JSON object per line, so ``.jsonl`` /
+    ``.ndjson`` files (and JSONL content in a ``.json`` file) just work.
+    Each case must be {"question": str, "answer": str, "contexts": [str]}.
+    Raises ValueError naming the offending line/case instead of a traceback
+    deep inside the metrics.
+    """
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
+    stripped = text.strip()
+    if path.endswith((".jsonl", ".ndjson")) or (stripped and not stripped.startswith("[")):
+        cases = []
+        for lineno, line in enumerate(text.splitlines(), 1):
+            if not line.strip():
+                continue
+            try:
+                cases.append(json.loads(line))
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"{path}:{lineno}: invalid JSON ({exc.msg})") from exc
+    else:
+        cases = json.loads(text) if stripped else []
+        if not isinstance(cases, list):
+            raise ValueError(f"{path}: expected a JSON list of cases or JSONL, got {type(cases).__name__}")
+    for i, case in enumerate(cases, 1):
+        if not isinstance(case, dict):
+            raise ValueError(f"case {i}: expected an object, got {type(case).__name__}")
+        for field in ("question", "answer"):
+            if not isinstance(case.get(field), str):
+                raise ValueError(f"case {i}: {field!r} must be a string")
+        contexts = case.get("contexts", [])
+        if not isinstance(contexts, list) or not all(isinstance(c, str) for c in contexts):
+            raise ValueError(f"case {i}: 'contexts' must be a list of strings")
+    return cases
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="rag-eval-lite", description="Evaluate RAG answers from a JSON file.")
-    p.add_argument("file", help="JSON list of {question, answer, contexts}")
+    p.add_argument("file", help="JSON list or JSONL file of {question, answer, contexts}")
     p.add_argument("--breakdown", action="store_true", help="Include per-sentence faithfulness breakdown")
     p.add_argument("--format", choices=("json","html","markdown"), default="json", help="Output format (default: json)")
     p.add_argument("--baseline", help="Saved JSON report to compare against; exit 1 on regression")
@@ -74,8 +111,11 @@ def main(argv=None) -> int:
     p.add_argument("--min-faithfulness", type=float, default=0.0,
                    help="Exit 1 if ANY case's faithfulness is below this (per-case gate, not the mean)")
     args = p.parse_args(argv)
-    with open(args.file, encoding="utf-8") as fh:
-        cases = json.load(fh)
+    try:
+        cases = load_cases(args.file)
+    except (OSError, ValueError) as exc:
+        print(f"rag-eval-lite: {exc}", file=sys.stderr)
+        return 2
     report = evaluate_batch(cases)
     if not args.breakdown:
         for row in report["rows"]:

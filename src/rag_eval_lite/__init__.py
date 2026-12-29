@@ -128,7 +128,7 @@ def worst_cases(report: dict, n: int = 3, metric: str = "overall") -> list[dict]
 
 __all__ = ["evaluate", "evaluate_batch", "faithfulness", "context_relevance",
            "answer_relevance", "citation_coverage", "EvalResult", "tokens", "sentence_breakdown", "split_sentences", "compare_reports", "worst_cases"]
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 
 def compare_reports(baseline: dict, current: dict, max_drop: float = 0.05) -> dict:
