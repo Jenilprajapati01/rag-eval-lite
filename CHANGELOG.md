@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.8.0
+- Unsupported-number detection: `unsupported_numbers(answer, contexts)` lists figures (prices, dates, percentages) in the answer that appear in no retrieved context — the hallucination users notice first, which token overlap barely penalises. Included in `EvalResult` / batch rows
+- CLI `--strict-numbers` gate exits 1 on any invented figure; Markdown reports get an "Unsupported numbers" section. Formatting is normalised (1,299 == 1299.0, 50% == 50)
+
 ## v0.7.0
 - JSONL/NDJSON eval sets: CLI now loads `.jsonl` / `.ndjson` files (one case per line, the format real eval datasets use) as well as JSON lists, via `load_cases()`
 - Case validation with clear errors: a malformed case exits 2 naming the line/case and field, instead of a traceback inside the metrics

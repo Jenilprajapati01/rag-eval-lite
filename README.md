@@ -74,6 +74,8 @@ rag-eval-lite examples/cases.jsonl --min-faithfulness 0.5  # JSONL eval sets wor
 rag-eval-lite examples/cases.json --format markdown >> "$GITHUB_STEP_SUMMARY"
 rag-eval-lite examples/cases.json --min-faithfulness 0.5
 # exits 1 if ANY single answer is unfaithful, even when the mean looks fine
+rag-eval-lite examples/cases.json --strict-numbers
+# exits 1 if an answer invents a figure (price/date/%) found in no context
 rag-eval-lite examples/cases.json --baseline baseline.json --max-drop 0.05
 # exits 1 if any metric mean dropped >0.05 vs the saved baseline report
 # Markdown table for PR comments / GitHub Actions summaries (also: --format html)
@@ -101,6 +103,7 @@ pytest -q
 - [x] Baseline regression gate (`compare_reports` / `--baseline`)
 - [x] Worst-case reporting (`mins` / `worst_cases` / `--min-faithfulness` per-case gate)
 - [x] JSONL/NDJSON eval-set loading with case validation (`load_cases`)
+- [x] Unsupported-number detection (`unsupported_numbers` / `--strict-numbers` gate)
 - [ ] LangChain callback integration
 
 ## Contributing
