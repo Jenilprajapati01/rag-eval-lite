@@ -68,3 +68,14 @@ def test_case_validation_names_field(tmp_path, capsys):
     f = tmp_path/"bad.json"; f.write_text(json.dumps([{"question": "q", "contexts": "nope"}]))
     assert main([str(f)]) == 2
     assert "case 1" in capsys.readouterr().err
+
+def test_strict_numbers_gate(tmp_path, capsys):
+    f = tmp_path/"cases.json"
+    f.write_text(json.dumps([{"question": "Price?", "answer": "It costs 499 dollars.",
+                              "contexts": ["The product is available in blue."]}]))
+    assert main([str(f)]) == 0
+    capsys.readouterr()
+    assert main([str(f), "--strict-numbers"]) == 1
+    capsys.readouterr()
+    assert main([str(f), "--format", "markdown"]) == 0
+    assert "Unsupported numbers" in capsys.readouterr().out

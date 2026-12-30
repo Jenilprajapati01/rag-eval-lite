@@ -61,3 +61,17 @@ def test_batch_mins_and_worst_cases():
     assert out["mins"]["overall"] < out["means"]["overall"]
     assert worst_cases(out, n=1)[0]["case"] == 2
     assert worst_cases({"rows": []}) == []
+
+from rag_eval_lite import unsupported_numbers
+def test_unsupported_numbers_flags_invented_figures():
+    assert unsupported_numbers("It is 330 metres tall, completed in 1889.", CTX) == ["330"]
+    assert unsupported_numbers("Completed in 1889.", CTX) == []
+    assert unsupported_numbers("No numbers here.", CTX) == []
+def test_unsupported_numbers_normalises_formatting():
+    assert unsupported_numbers("Costs 1,299 dollars, 50% off.", ["Price: 1299 dollars, 50 percent off."]) == []
+    assert unsupported_numbers("Costs 1299.0 dollars.", ["1299 dollars"]) == []
+def test_evaluate_reports_unsupported_numbers():
+    r = evaluate("How tall?", "The Eiffel Tower is 330 metres tall.", CTX)
+    assert r.unsupported_numbers == ["330"]
+    out = evaluate_batch([{"question": "How tall?", "answer": "330 metres.", "contexts": CTX}])
+    assert "unsupported_numbers" not in out["means"]
