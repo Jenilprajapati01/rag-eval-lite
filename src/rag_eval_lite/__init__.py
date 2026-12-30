@@ -83,6 +83,28 @@ def sentence_breakdown(answer: str, contexts: list[str], threshold: float = 0.5)
         })
     return rows
 
+_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?%?")
+
+def _norm_number(raw: str) -> str:
+    """Canonical form so 1,299 / 1299.0 / 50% compare equal to 1299 / 50."""
+    value = float(raw.replace(",", "").rstrip("%"))
+    return str(int(value)) if value == int(value) else str(value)
+
+def unsupported_numbers(answer: str, contexts: list[str]) -> list[str]:
+    """Numbers in the answer that appear in NO retrieved context.
+
+    A wrong price, date or percentage is the hallucination users notice
+    first, yet it barely moves a token-overlap score. This lists those
+    numbers (original formatting, answer order) so CI can fail on them.
+    """
+    supported = {_norm_number(n) for c in contexts for n in _NUMBER.findall(c)}
+    seen, out = set(), []
+    for raw in _NUMBER.findall(answer):
+        key = _norm_number(raw)
+        if key not in supported and key not in seen:
+            seen.add(key); out.append(raw)
+    return out
+
 @dataclass
 class EvalResult:
     faithfulness: float
@@ -91,6 +113,7 @@ class EvalResult:
     citation_coverage: float
     overall: float
     sentences: list = field(default_factory=list)
+    unsupported_numbers: list = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -102,7 +125,8 @@ def evaluate(question: str, answer: str, contexts: list[str]) -> EvalResult:
     ar = answer_relevance(question, answer)
     cc = citation_coverage(answer, contexts)
     overall = round((f + cr + ar + cc) / 4, 4)
-    return EvalResult(f, cr, ar, cc, overall, sentence_breakdown(answer, contexts))
+    return EvalResult(f, cr, ar, cc, overall, sentence_breakdown(answer, contexts),
+                      unsupported_numbers(answer, contexts))
 
 def evaluate_batch(cases: list[dict]) -> dict:
     """Evaluate many cases: each {question, answer, contexts}. Returns means + rows."""
@@ -127,8 +151,8 @@ def worst_cases(report: dict, n: int = 3, metric: str = "overall") -> list[dict]
     return [{"case": i + 1, metric: rows[i].get(metric, 0)} for i in ranked[:max(n, 0)]]
 
 __all__ = ["evaluate", "evaluate_batch", "faithfulness", "context_relevance",
-           "answer_relevance", "citation_coverage", "EvalResult", "tokens", "sentence_breakdown", "split_sentences", "compare_reports", "worst_cases"]
-__version__ = "0.7.0"
+           "answer_relevance", "citation_coverage", "EvalResult", "tokens", "sentence_breakdown", "split_sentences", "compare_reports", "worst_cases", "unsupported_numbers"]
+__version__ = "0.8.0"
 
 
 def compare_reports(baseline: dict, current: dict, max_drop: float = 0.05) -> dict:

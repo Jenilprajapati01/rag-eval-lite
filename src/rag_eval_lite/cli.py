@@ -47,6 +47,11 @@ def render_markdown(report: dict) -> str:
                  [f"| {k} | {v:+.4f} |" for k, v in comp["deltas"].items()]
         lines += ["", (f"> ⚠️ Regressed beyond {comp['max_drop']}: " + ", ".join(comp["regressions"]))
                   if comp["regressed"] else "> ✅ No regression vs baseline."]
+    flagged = [(i + 1, r["unsupported_numbers"]) for i, r in enumerate(report["rows"])
+               if r.get("unsupported_numbers")]
+    if flagged:
+        lines += ["", "### ⚠️ Unsupported numbers (in the answer, in no context)", ""] + \
+                 [f"- case {i}: " + ", ".join(nums) for i, nums in flagged]
     if report.get("mins"):
         lines += ["", "### Worst score per metric (means hide failures)", "",
                   "| " + " | ".join(metrics) + " |",
@@ -110,6 +115,8 @@ def main(argv=None) -> int:
     p.add_argument("--min-overall", type=float, default=0.0, help="Exit 1 if mean overall is below this")
     p.add_argument("--min-faithfulness", type=float, default=0.0,
                    help="Exit 1 if ANY case's faithfulness is below this (per-case gate, not the mean)")
+    p.add_argument("--strict-numbers", action="store_true",
+                   help="Exit 1 if any answer contains a number found in no context (invented price/date/%%)")
     args = p.parse_args(argv)
     try:
         cases = load_cases(args.file)
@@ -126,7 +133,8 @@ def main(argv=None) -> int:
     print(render_html(report) if args.format == "html" else render_markdown(report) if args.format == "markdown" else json.dumps(report, indent=2))
     regressed = report.get("comparison", {}).get("regressed", False)
     unfaithful = report.get("mins", {}).get("faithfulness", 0) < args.min_faithfulness
-    return 1 if regressed or unfaithful or report["means"].get("overall", 0) < args.min_overall else 0
+    invented = args.strict_numbers and any(r.get("unsupported_numbers") for r in report["rows"])
+    return 1 if regressed or unfaithful or invented or report["means"].get("overall", 0) < args.min_overall else 0
 
 if __name__ == "__main__":
     sys.exit(main())
