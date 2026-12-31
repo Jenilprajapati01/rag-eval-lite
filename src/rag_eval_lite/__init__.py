@@ -105,6 +105,34 @@ def unsupported_numbers(answer: str, contexts: list[str]) -> list[str]:
             seen.add(key); out.append(raw)
     return out
 
+def duplicate_contexts(contexts: list[str], threshold: float = 0.8) -> list[dict]:
+    """Near-duplicate retrieved chunks: pairs at/above `threshold` cosine.
+
+    Retrievers happily return the same chunk twice (overlap, re-indexing,
+    near-identical pages). Duplicates waste context tokens and crowd out
+    the chunk that actually answers the question. Returns
+    [{"contexts": [i, j], "similarity": s}] with 1-based indices.
+    """
+    pairs = []
+    for i in range(len(contexts)):
+        for j in range(i + 1, len(contexts)):
+            same = contexts[i].strip().lower() == contexts[j].strip().lower() and bool(contexts[i].strip())
+            sim = 1.0 if same else round(_cosine(contexts[i], contexts[j]), 4)
+            if sim >= threshold:
+                pairs.append({"contexts": [i + 1, j + 1], "similarity": sim})
+    return pairs
+
+def context_redundancy(contexts: list[str], threshold: float = 0.8) -> float:
+    """Share of contexts that duplicate an earlier one (0-1).
+
+    5 chunks where 2 echo an earlier chunk = 0.4: 40% of the retrieved
+    context bought no new evidence.
+    """
+    if len(contexts) < 2:
+        return 0.0
+    dupes = {pair["contexts"][1] for pair in duplicate_contexts(contexts, threshold)}
+    return round(len(dupes) / len(contexts), 4)
+
 @dataclass
 class EvalResult:
     faithfulness: float
@@ -114,6 +142,8 @@ class EvalResult:
     overall: float
     sentences: list = field(default_factory=list)
     unsupported_numbers: list = field(default_factory=list)
+    context_redundancy: float = 0.0
+    duplicate_contexts: list = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -126,7 +156,8 @@ def evaluate(question: str, answer: str, contexts: list[str]) -> EvalResult:
     cc = citation_coverage(answer, contexts)
     overall = round((f + cr + ar + cc) / 4, 4)
     return EvalResult(f, cr, ar, cc, overall, sentence_breakdown(answer, contexts),
-                      unsupported_numbers(answer, contexts))
+                      unsupported_numbers(answer, contexts),
+                      context_redundancy(contexts), duplicate_contexts(contexts))
 
 def evaluate_batch(cases: list[dict]) -> dict:
     """Evaluate many cases: each {question, answer, contexts}. Returns means + rows."""
@@ -151,8 +182,9 @@ def worst_cases(report: dict, n: int = 3, metric: str = "overall") -> list[dict]
     return [{"case": i + 1, metric: rows[i].get(metric, 0)} for i in ranked[:max(n, 0)]]
 
 __all__ = ["evaluate", "evaluate_batch", "faithfulness", "context_relevance",
-           "answer_relevance", "citation_coverage", "EvalResult", "tokens", "sentence_breakdown", "split_sentences", "compare_reports", "worst_cases", "unsupported_numbers"]
-__version__ = "0.8.0"
+           "answer_relevance", "citation_coverage", "EvalResult", "tokens", "sentence_breakdown", "split_sentences", "compare_reports", "worst_cases", "unsupported_numbers",
+           "duplicate_contexts", "context_redundancy"]
+__version__ = "0.9.0"
 
 
 def compare_reports(baseline: dict, current: dict, max_drop: float = 0.05) -> dict:
