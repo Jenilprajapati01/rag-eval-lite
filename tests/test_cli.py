@@ -79,3 +79,14 @@ def test_strict_numbers_gate(tmp_path, capsys):
     capsys.readouterr()
     assert main([str(f), "--format", "markdown"]) == 0
     assert "Unsupported numbers" in capsys.readouterr().out
+
+def test_max_redundancy_gate(tmp_path, capsys):
+    f = tmp_path/"cases.json"
+    f.write_text(json.dumps([{"question": "Where?", "answer": "In Paris.",
+        "contexts": ["Paris is in France.", "Paris is in France.", "Paris is in France."]}]))
+    assert main([str(f)]) == 0
+    capsys.readouterr()
+    assert main([str(f), "--max-redundancy", "0.3"]) == 1
+    capsys.readouterr()
+    assert main([str(f), "--format", "markdown"]) == 0
+    assert "Duplicate contexts" in capsys.readouterr().out
