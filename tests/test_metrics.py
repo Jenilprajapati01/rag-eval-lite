@@ -75,3 +75,22 @@ def test_evaluate_reports_unsupported_numbers():
     assert r.unsupported_numbers == ["330"]
     out = evaluate_batch([{"question": "How tall?", "answer": "330 metres.", "contexts": CTX}])
     assert "unsupported_numbers" not in out["means"]
+
+from rag_eval_lite import context_redundancy, duplicate_contexts
+def test_duplicate_contexts_flags_echoes_not_distinct_chunks():
+    ctx = ["Paris is the capital of France.", "Paris is the capital of France!",
+           "The tower was completed in 1889."]
+    pairs = duplicate_contexts(ctx)
+    assert len(pairs) == 1 and pairs[0]["contexts"] == [1, 2] and pairs[0]["similarity"] >= 0.8
+    assert duplicate_contexts(ctx[:1]) == [] and duplicate_contexts([]) == []
+def test_context_redundancy_share():
+    ctx = ["alpha beta gamma", "alpha beta gamma", "delta epsilon zeta", "alpha beta gamma"]
+    assert context_redundancy(ctx) == 0.5
+    assert context_redundancy(["only one chunk"]) == 0.0
+def test_evaluate_reports_redundancy():
+    r = evaluate("Where?", "In Paris.", ["Paris is in France.", "Paris is in France."])
+    assert r.context_redundancy == 0.5 and r.duplicate_contexts[0]["contexts"] == [1, 2]
+    out = evaluate_batch([{"question": "Where?", "answer": "In Paris.",
+                           "contexts": ["Paris is in France.", "Paris is in France."]}])
+    assert out["means"]["context_redundancy"] == 0.5
+    assert "duplicate_contexts" not in out["means"]
