@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.9.0
+- Duplicate-context detection: `duplicate_contexts(contexts)` lists near-duplicate retrieved chunk pairs (cosine >= 0.8, 1-based indices) and `context_redundancy(contexts)` gives the share of chunks that echo an earlier one — tokens spent buying no new evidence. Included in `EvalResult` / batch rows and means
+- CLI `--max-redundancy 0.3` gate exits 1 when any case exceeds it; Markdown reports get a "Duplicate contexts" section
+
 ## v0.8.0
 - Unsupported-number detection: `unsupported_numbers(answer, contexts)` lists figures (prices, dates, percentages) in the answer that appear in no retrieved context — the hallucination users notice first, which token overlap barely penalises. Included in `EvalResult` / batch rows
 - CLI `--strict-numbers` gate exits 1 on any invented figure; Markdown reports get an "Unsupported numbers" section. Formatting is normalised (1,299 == 1299.0, 50% == 50)
