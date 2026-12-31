@@ -47,6 +47,13 @@ def render_markdown(report: dict) -> str:
                  [f"| {k} | {v:+.4f} |" for k, v in comp["deltas"].items()]
         lines += ["", (f"> ⚠️ Regressed beyond {comp['max_drop']}: " + ", ".join(comp["regressions"]))
                   if comp["regressed"] else "> ✅ No regression vs baseline."]
+    dupes = [(i + 1, r["duplicate_contexts"]) for i, r in enumerate(report["rows"])
+             if r.get("duplicate_contexts")]
+    if dupes:
+        lines += ["", "### Duplicate contexts (retrieved chunks echoing each other)", ""] + \
+                 [f"- case {i}: " + ", ".join(
+                     f"contexts {d['contexts'][0]} & {d['contexts'][1]} ({d['similarity']:.2f} similar)"
+                     for d in pairs) for i, pairs in dupes]
     flagged = [(i + 1, r["unsupported_numbers"]) for i, r in enumerate(report["rows"])
                if r.get("unsupported_numbers")]
     if flagged:
@@ -115,6 +122,8 @@ def main(argv=None) -> int:
     p.add_argument("--min-overall", type=float, default=0.0, help="Exit 1 if mean overall is below this")
     p.add_argument("--min-faithfulness", type=float, default=0.0,
                    help="Exit 1 if ANY case's faithfulness is below this (per-case gate, not the mean)")
+    p.add_argument("--max-redundancy", type=float, default=1.0,
+                   help="Exit 1 if any case's duplicate-context share exceeds this (0-1)")
     p.add_argument("--strict-numbers", action="store_true",
                    help="Exit 1 if any answer contains a number found in no context (invented price/date/%%)")
     args = p.parse_args(argv)
@@ -134,7 +143,8 @@ def main(argv=None) -> int:
     regressed = report.get("comparison", {}).get("regressed", False)
     unfaithful = report.get("mins", {}).get("faithfulness", 0) < args.min_faithfulness
     invented = args.strict_numbers and any(r.get("unsupported_numbers") for r in report["rows"])
-    return 1 if regressed or unfaithful or invented or report["means"].get("overall", 0) < args.min_overall else 0
+    redundant = any(r.get("context_redundancy", 0) > args.max_redundancy for r in report["rows"])
+    return 1 if regressed or unfaithful or invented or redundant or report["means"].get("overall", 0) < args.min_overall else 0
 
 if __name__ == "__main__":
     sys.exit(main())
