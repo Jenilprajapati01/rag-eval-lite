@@ -78,6 +78,8 @@ rag-eval-lite examples/cases.json --strict-numbers
 # exits 1 if an answer invents a figure (price/date/%) found in no context
 rag-eval-lite examples/cases.json --max-redundancy 0.3
 # exits 1 if >30% of a case's retrieved chunks duplicate an earlier chunk
+rag-eval-lite examples/cases.json --min-utilization 0.5
+# exits 1 if any answer touches <50% of its retrieved chunks (retrieval noise)
 rag-eval-lite examples/cases.json --baseline baseline.json --max-drop 0.05
 # exits 1 if any metric mean dropped >0.05 vs the saved baseline report
 # Markdown table for PR comments / GitHub Actions summaries (also: --format html)
@@ -107,6 +109,7 @@ pytest -q
 - [x] JSONL/NDJSON eval-set loading with case validation (`load_cases`)
 - [x] Unsupported-number detection (`unsupported_numbers` / `--strict-numbers` gate)
 - [x] Duplicate-context detection (`duplicate_contexts` / `context_redundancy` / `--max-redundancy` gate)
+- [x] Unused-context detection (`unused_contexts` / `context_utilization` / `--min-utilization` gate)
 - [ ] LangChain callback integration
 
 ## Contributing
