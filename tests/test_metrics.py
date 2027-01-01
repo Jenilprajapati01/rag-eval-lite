@@ -94,3 +94,21 @@ def test_evaluate_reports_redundancy():
                            "contexts": ["Paris is in France.", "Paris is in France."]}])
     assert out["means"]["context_redundancy"] == 0.5
     assert "duplicate_contexts" not in out["means"]
+
+from rag_eval_lite import context_utilization, unused_contexts
+def test_unused_contexts_flags_untouched_chunks():
+    ctx = ["Paris is the capital of France.", "Bananas grow in tropical climates.",
+           "The tower was completed in 1889."]
+    assert unused_contexts("Paris is in France.", ctx) == [2, 3]
+    assert unused_contexts("Paris France tower completed 1889.", ctx) == [2]
+    assert unused_contexts("anything", []) == []
+def test_context_utilization_share():
+    ctx = ["Paris France capital", "banana tropical fruit", "ocean waves tide", "mountain snow peak"]
+    assert context_utilization("Paris is in France.", ctx) == 0.25
+    assert context_utilization("Paris France.", []) == 0.0
+def test_evaluate_reports_utilization():
+    r = evaluate("Where?", "Paris is in France.", ["Paris is in France.", "Bananas are yellow fruit."])
+    assert r.context_utilization == 0.5 and r.unused_contexts == [2]
+    out = evaluate_batch([{"question": "Where?", "answer": "Paris is in France.",
+                           "contexts": ["Paris is in France.", "Bananas are yellow fruit."]}])
+    assert out["means"]["context_utilization"] == 0.5 and "unused_contexts" not in out["means"]
