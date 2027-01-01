@@ -54,6 +54,11 @@ def render_markdown(report: dict) -> str:
                  [f"- case {i}: " + ", ".join(
                      f"contexts {d['contexts'][0]} & {d['contexts'][1]} ({d['similarity']:.2f} similar)"
                      for d in pairs) for i, pairs in dupes]
+    unused = [(i + 1, r["unused_contexts"]) for i, r in enumerate(report["rows"])
+              if r.get("unused_contexts")]
+    if unused:
+        lines += ["", "### Unused contexts (retrieved, never touched by the answer)", ""] + \
+                 [f"- case {i}: contexts " + ", ".join(str(n) for n in nums) for i, nums in unused]
     flagged = [(i + 1, r["unsupported_numbers"]) for i, r in enumerate(report["rows"])
                if r.get("unsupported_numbers")]
     if flagged:
@@ -124,6 +129,8 @@ def main(argv=None) -> int:
                    help="Exit 1 if ANY case's faithfulness is below this (per-case gate, not the mean)")
     p.add_argument("--max-redundancy", type=float, default=1.0,
                    help="Exit 1 if any case's duplicate-context share exceeds this (0-1)")
+    p.add_argument("--min-utilization", type=float, default=0.0,
+                   help="Exit 1 if any case uses less than this share of its retrieved chunks (0-1)")
     p.add_argument("--strict-numbers", action="store_true",
                    help="Exit 1 if any answer contains a number found in no context (invented price/date/%%)")
     args = p.parse_args(argv)
@@ -144,7 +151,8 @@ def main(argv=None) -> int:
     unfaithful = report.get("mins", {}).get("faithfulness", 0) < args.min_faithfulness
     invented = args.strict_numbers and any(r.get("unsupported_numbers") for r in report["rows"])
     redundant = any(r.get("context_redundancy", 0) > args.max_redundancy for r in report["rows"])
-    return 1 if regressed or unfaithful or invented or redundant or report["means"].get("overall", 0) < args.min_overall else 0
+    wasteful = any(r.get("context_utilization", 0) < args.min_utilization for r in report["rows"])
+    return 1 if regressed or unfaithful or invented or redundant or wasteful or report["means"].get("overall", 0) < args.min_overall else 0
 
 if __name__ == "__main__":
     sys.exit(main())
