@@ -90,3 +90,13 @@ def test_max_redundancy_gate(tmp_path, capsys):
     capsys.readouterr()
     assert main([str(f), "--format", "markdown"]) == 0
     assert "Duplicate contexts" in capsys.readouterr().out
+def test_min_utilization_gate(tmp_path, capsys):
+    f = tmp_path/"cases.json"
+    f.write_text(json.dumps([{"question": "Where?", "answer": "Paris is in France.",
+        "contexts": ["Paris is in France.", "Bananas are yellow fruit.", "Ocean waves are salty."]}]))
+    assert main([str(f)]) == 0
+    capsys.readouterr()
+    assert main([str(f), "--min-utilization", "0.5"]) == 1
+    capsys.readouterr()
+    assert main([str(f), "--format", "markdown"]) == 0
+    assert "Unused contexts" in capsys.readouterr().out
