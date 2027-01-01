@@ -133,6 +133,33 @@ def context_redundancy(contexts: list[str], threshold: float = 0.8) -> float:
     dupes = {pair["contexts"][1] for pair in duplicate_contexts(contexts, threshold)}
     return round(len(dupes) / len(contexts), 4)
 
+def unused_contexts(answer: str, contexts: list[str]) -> list[int]:
+    """1-based indices of retrieved chunks the answer never touches.
+
+    A chunk counts as used when it shares at least 2 content tokens with
+    the answer (1 for very short chunks). Unused chunks are retrieval
+    noise you paid context tokens for: they dilute attention and signal
+    top-k is too high or ranking is off.
+    """
+    ans = set(tokens(answer))
+    out = []
+    for i, ctx in enumerate(contexts, 1):
+        toks = set(tokens(ctx))
+        needed = 1 if len(toks) <= 2 else 2
+        if len(toks & ans) < needed:
+            out.append(i)
+    return out
+
+def context_utilization(answer: str, contexts: list[str]) -> float:
+    """Share of retrieved chunks the answer actually uses (0-1).
+
+    5 chunks retrieved, answer touches 2 = 0.4: 60% of the context
+    window bought nothing. 0.0 when nothing was retrieved.
+    """
+    if not contexts:
+        return 0.0
+    return round(1 - len(unused_contexts(answer, contexts)) / len(contexts), 4)
+
 @dataclass
 class EvalResult:
     faithfulness: float
@@ -144,6 +171,8 @@ class EvalResult:
     unsupported_numbers: list = field(default_factory=list)
     context_redundancy: float = 0.0
     duplicate_contexts: list = field(default_factory=list)
+    context_utilization: float = 0.0
+    unused_contexts: list = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -157,7 +186,8 @@ def evaluate(question: str, answer: str, contexts: list[str]) -> EvalResult:
     overall = round((f + cr + ar + cc) / 4, 4)
     return EvalResult(f, cr, ar, cc, overall, sentence_breakdown(answer, contexts),
                       unsupported_numbers(answer, contexts),
-                      context_redundancy(contexts), duplicate_contexts(contexts))
+                      context_redundancy(contexts), duplicate_contexts(contexts),
+                      context_utilization(answer, contexts), unused_contexts(answer, contexts))
 
 def evaluate_batch(cases: list[dict]) -> dict:
     """Evaluate many cases: each {question, answer, contexts}. Returns means + rows."""
@@ -183,8 +213,8 @@ def worst_cases(report: dict, n: int = 3, metric: str = "overall") -> list[dict]
 
 __all__ = ["evaluate", "evaluate_batch", "faithfulness", "context_relevance",
            "answer_relevance", "citation_coverage", "EvalResult", "tokens", "sentence_breakdown", "split_sentences", "compare_reports", "worst_cases", "unsupported_numbers",
-           "duplicate_contexts", "context_redundancy"]
-__version__ = "0.9.0"
+           "duplicate_contexts", "context_redundancy", "unused_contexts", "context_utilization"]
+__version__ = "0.10.0"
 
 
 def compare_reports(baseline: dict, current: dict, max_drop: float = 0.05) -> dict:
