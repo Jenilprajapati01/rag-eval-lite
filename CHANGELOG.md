@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.10.0
+- Unused-context detection: `unused_contexts(answer, contexts)` lists retrieved chunks the answer never touches and `context_utilization(answer, contexts)` gives the share actually used — retrieval noise you paid context tokens for, signalling top-k too high or ranking off. Included in `EvalResult` / batch rows and means
+- CLI `--min-utilization 0.5` gate exits 1 when any case uses less than that share of its chunks; Markdown reports get an "Unused contexts" section
+
 ## v0.9.0
 - Duplicate-context detection: `duplicate_contexts(contexts)` lists near-duplicate retrieved chunk pairs (cosine >= 0.8, 1-based indices) and `context_redundancy(contexts)` gives the share of chunks that echo an earlier one — tokens spent buying no new evidence. Included in `EvalResult` / batch rows and means
 - CLI `--max-redundancy 0.3` gate exits 1 when any case exceeds it; Markdown reports get a "Duplicate contexts" section
