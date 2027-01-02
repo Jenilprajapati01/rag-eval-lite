@@ -160,6 +160,22 @@ def context_utilization(answer: str, contexts: list[str]) -> float:
         return 0.0
     return round(1 - len(unused_contexts(answer, contexts)) / len(contexts), 4)
 
+_REFUSAL = re.compile(r"\b(i don'?t know|i do not know|i'?m not sure|not enough information|no information (?:is )?available|insufficient (?:information|context)|cannot (?:answer|determine|find)|can'?t (?:answer|determine|find)|unable to (?:answer|determine|find)|does not (?:contain|mention|provide)|not (?:mentioned|specified|provided) in the (?:context|documents?|sources?))\b", re.I)
+
+def is_refusal(answer: str) -> bool:
+    """True when the answer abstains instead of answering.
+
+    Refusals are honest when retrieval failed -- and a silent quality
+    bug when it did not. Pair with `is_false_refusal` to tell them apart.
+    An empty answer counts as a refusal.
+    """
+    return not answer.strip() or bool(_REFUSAL.search(answer))
+
+def is_false_refusal(question: str, answer: str, contexts: list[str], threshold: float = 0.15) -> bool:
+    """Refusal despite relevant retrieved context: the evidence was there,
+    the model still said "I don't know". Threshold is context relevance."""
+    return is_refusal(answer) and context_relevance(question, contexts) >= threshold
+
 @dataclass
 class EvalResult:
     faithfulness: float
@@ -173,6 +189,8 @@ class EvalResult:
     duplicate_contexts: list = field(default_factory=list)
     context_utilization: float = 0.0
     unused_contexts: list = field(default_factory=list)
+    is_refusal: bool = False
+    is_false_refusal: bool = False
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -187,14 +205,15 @@ def evaluate(question: str, answer: str, contexts: list[str]) -> EvalResult:
     return EvalResult(f, cr, ar, cc, overall, sentence_breakdown(answer, contexts),
                       unsupported_numbers(answer, contexts),
                       context_redundancy(contexts), duplicate_contexts(contexts),
-                      context_utilization(answer, contexts), unused_contexts(answer, contexts))
+                      context_utilization(answer, contexts), unused_contexts(answer, contexts),
+                      is_refusal(answer), is_false_refusal(question, answer, contexts))
 
 def evaluate_batch(cases: list[dict]) -> dict:
     """Evaluate many cases: each {question, answer, contexts}. Returns means + rows."""
     rows = [evaluate(c["question"], c["answer"], c.get("contexts", [])).to_dict() for c in cases]
     if not rows:
         return {"count": 0, "means": {}, "mins": {}, "rows": []}
-    keys = [k for k in rows[0] if isinstance(rows[0][k], (int, float))]
+    keys = [k for k in rows[0] if isinstance(rows[0][k], (int, float)) and not isinstance(rows[0][k], bool)]
     means = {k: round(sum(r[k] for r in rows) / len(rows), 4) for k in keys}
     # Means hide failures: one hallucinated answer can vanish inside a
     # healthy average, so also report the worst score per metric.
@@ -213,8 +232,8 @@ def worst_cases(report: dict, n: int = 3, metric: str = "overall") -> list[dict]
 
 __all__ = ["evaluate", "evaluate_batch", "faithfulness", "context_relevance",
            "answer_relevance", "citation_coverage", "EvalResult", "tokens", "sentence_breakdown", "split_sentences", "compare_reports", "worst_cases", "unsupported_numbers",
-           "duplicate_contexts", "context_redundancy", "unused_contexts", "context_utilization"]
-__version__ = "0.10.0"
+           "duplicate_contexts", "context_redundancy", "unused_contexts", "context_utilization", "is_refusal", "is_false_refusal"]
+__version__ = "0.11.0"
 
 
 def compare_reports(baseline: dict, current: dict, max_drop: float = 0.05) -> dict:
