@@ -112,3 +112,22 @@ def test_evaluate_reports_utilization():
     out = evaluate_batch([{"question": "Where?", "answer": "Paris is in France.",
                            "contexts": ["Paris is in France.", "Bananas are yellow fruit."]}])
     assert out["means"]["context_utilization"] == 0.5 and "unused_contexts" not in out["means"]
+
+from rag_eval_lite import is_false_refusal, is_refusal
+def test_is_refusal_detects_abstentions():
+    assert is_refusal("I don't know based on the provided context.")
+    assert is_refusal("There is not enough information to answer.")
+    assert is_refusal("")
+    assert not is_refusal("The Eiffel Tower is in Paris, France.")
+def test_false_refusal_needs_relevant_context():
+    q = "Where is the Eiffel Tower in Paris France?"
+    assert is_false_refusal(q, "I don't know.", CTX)
+    assert not is_false_refusal(q, "I don't know.", ["Bananas grow in tropical climates."])
+    assert not is_false_refusal(q, "In Paris, France.", CTX)
+def test_evaluate_reports_refusal_flags():
+    r = evaluate("Where is the Eiffel Tower in Paris France?", "I don't know.", CTX)
+    assert r.is_refusal and r.is_false_refusal
+    out = evaluate_batch([{"question": "Where is the Eiffel Tower in Paris France?",
+                           "answer": "I don't know.", "contexts": CTX}])
+    assert out["rows"][0]["is_false_refusal"] is True
+    assert "is_refusal" not in out["means"]
