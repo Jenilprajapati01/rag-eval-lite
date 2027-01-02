@@ -100,3 +100,14 @@ def test_min_utilization_gate(tmp_path, capsys):
     capsys.readouterr()
     assert main([str(f), "--format", "markdown"]) == 0
     assert "Unused contexts" in capsys.readouterr().out
+
+def test_strict_refusals_gate(tmp_path, capsys):
+    f = tmp_path/"cases.json"
+    f.write_text(json.dumps([{"question": "Where is the Eiffel Tower in Paris France?",
+        "answer": "I don't know.", "contexts": ["The Eiffel Tower is in Paris, France."]}]))
+    assert main([str(f)]) == 0
+    capsys.readouterr()
+    assert main([str(f), "--strict-refusals"]) == 1
+    capsys.readouterr()
+    assert main([str(f), "--format", "markdown"]) == 0
+    assert "False refusals" in capsys.readouterr().out
