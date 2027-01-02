@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.11.0
+- False-refusal detection: `is_refusal(answer)` flags abstentions ("I don't know", "not enough information", empty answers) and `is_false_refusal(question, answer, contexts)` flags the costly kind — refusing despite relevant retrieved context. Included in `EvalResult` / batch rows (kept out of numeric means)
+- CLI `--strict-refusals` gate exits 1 on any false refusal; Markdown reports get a "False refusals" section
+
 ## v0.10.0
 - Unused-context detection: `unused_contexts(answer, contexts)` lists retrieved chunks the answer never touches and `context_utilization(answer, contexts)` gives the share actually used — retrieval noise you paid context tokens for, signalling top-k too high or ranking off. Included in `EvalResult` / batch rows and means
 - CLI `--min-utilization 0.5` gate exits 1 when any case uses less than that share of its chunks; Markdown reports get an "Unused contexts" section
