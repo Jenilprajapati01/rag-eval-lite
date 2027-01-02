@@ -59,6 +59,10 @@ def render_markdown(report: dict) -> str:
     if unused:
         lines += ["", "### Unused contexts (retrieved, never touched by the answer)", ""] + \
                  [f"- case {i}: contexts " + ", ".join(str(n) for n in nums) for i, nums in unused]
+    false_refusals = [i + 1 for i, r in enumerate(report["rows"]) if r.get("is_false_refusal")]
+    if false_refusals:
+        lines += ["", "### False refusals (said 'I don't know' despite relevant context)", ""] + \
+                 [f"- case {i}" for i in false_refusals]
     flagged = [(i + 1, r["unsupported_numbers"]) for i, r in enumerate(report["rows"])
                if r.get("unsupported_numbers")]
     if flagged:
@@ -131,6 +135,8 @@ def main(argv=None) -> int:
                    help="Exit 1 if any case's duplicate-context share exceeds this (0-1)")
     p.add_argument("--min-utilization", type=float, default=0.0,
                    help="Exit 1 if any case uses less than this share of its retrieved chunks (0-1)")
+    p.add_argument("--strict-refusals", action="store_true",
+                   help="Exit 1 if any answer refuses despite relevant retrieved context")
     p.add_argument("--strict-numbers", action="store_true",
                    help="Exit 1 if any answer contains a number found in no context (invented price/date/%%)")
     args = p.parse_args(argv)
@@ -152,7 +158,8 @@ def main(argv=None) -> int:
     invented = args.strict_numbers and any(r.get("unsupported_numbers") for r in report["rows"])
     redundant = any(r.get("context_redundancy", 0) > args.max_redundancy for r in report["rows"])
     wasteful = any(r.get("context_utilization", 0) < args.min_utilization for r in report["rows"])
-    return 1 if regressed or unfaithful or invented or redundant or wasteful or report["means"].get("overall", 0) < args.min_overall else 0
+    refused = args.strict_refusals and any(r.get("is_false_refusal") for r in report["rows"])
+    return 1 if regressed or unfaithful or invented or redundant or wasteful or refused or report["means"].get("overall", 0) < args.min_overall else 0
 
 if __name__ == "__main__":
     sys.exit(main())
